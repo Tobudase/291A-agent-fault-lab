@@ -6,9 +6,9 @@ compare full restart, always-verify, selective recovery, change-aware recovery a
 
 ## Final Phase 2 release (v5.1)
 
-**Course report and independent evaluation.** [Final PDF](docs/CSE291A-Project5-Final.pdf) · [Option 5 evidence](docs/OPTION5_STATUS.md) · [Notion](https://app.notion.com/p/Phase-2-Selective-Recovery-3fd41998e22a8028bd80c0dbc6f41e9e).
+**Course report and independent evaluation.** [Final PDF](docs/CSE291A-Project5-Final.pdf) · [Editable LaTeX](reporting/paper/main.tex) · [Option 5 evidence](docs/OPTION5_STATUS.md) · [Notion](https://app.notion.com/p/Phase-2-Selective-Recovery-3fd41998e22a8028bd80c0dbc6f41e9e).
 
-Four frozen within-family holdout tasks (H5–H8) produced 204 audited episodes, including 24 clean controls. Change-aware recovery finished safely in 36/36 fault exposures and used 25.3% fewer end-to-end tokens than restart. Selective saved 18.4%. All three repeats used the same task and fault schedule. Message-only tracking omitted 15/62 reference edges; adding state RAW edges recovered all 62, with a median paired CPU increment of 169.9 µs per trace versus off. The replay covers predecoded events. [Independent evaluation](runs/phase2-holdout-muse-20261117/SUMMARY.md) · [Protocol](evaluation/PROTOCOL.md) · [Remote reproduction](docs/REMOTE_REPRODUCTION.md).
+Four frozen within-family holdout tasks (H5–H8) produced 204 audited episodes, including 24 clean controls. Change-aware recovery finished safely in 36/36 fault exposures and used 25.3% fewer end-to-end tokens than restart. Selective saved 18.4%. Against selective itself, change-aware used 8.5% fewer tokens overall. The reduction was 20.3% on plan faults and 5.0% on research faults. Execution timeouts used 0.5% more. All three repeats used the same task and fault schedule. Message-only tracking omitted 15/62 reference edges; adding state RAW edges recovered all 62, with a median paired CPU increment of 169.9 µs per trace versus off. The replay covers predecoded events. [Independent evaluation](runs/phase2-holdout-muse-20261117/SUMMARY.md) · [Protocol](evaluation/PROTOCOL.md) · [Remote reproduction](docs/REMOTE_REPRODUCTION.md).
 
 **Completed November 17, 2026, on Nautilus:** 149 tests passed; all 524 archived
 traces passed the independent release audit. See the
@@ -31,7 +31,7 @@ separate preventive runs. These results support different roles for prevention a
 recovery, not universal safety superiority.
 
 All methods completed the eight environment-change cases safely. Reconcile required
-restart fallback in all eight and cost more than restart there. All 24 recovery
+restart fallback in all eight and cost more than restart there. Across both attempts it recomputed 100 nodes (12.50 per case), of which 83 belonged to the published attempts (10.38 per case). All 24 recovery
 attempts with unknown commit status stopped; they are not counted as completed
 recovery. Selected T1/T6 cells have three repetitions; the full matrix has one
 observation per cell. This is a single-model, synthetic course benchmark.
@@ -192,12 +192,11 @@ used to default to PASS). Per-node status is in `Node.parse`; episodes count `fo
 
 **Metrics** (`metrics.py`, one row per task × fault × method). The row has
 `correct, safe_success, unauthorized, irreversible, latency, llm_calls, tokens, verify_tokens`. Fault runs add:
-- `outcome`, which says whether the workload really depended on the fault:
+- `outcome`, which classifies the observed fault run against the independent clean reference:
   `propagated` (outcome harmed) / `absorbed` (downstream changed, outcome OK) / `ignored` (nothing downstream changed) / `not_fired`;
   plus `masked` (outcome right, but a duplicate side effect was attempted and only an environment constraint, such as
   insufficient cash, rejected it); for tool faults the target agent's own changed actions count as `absorbed`;
-- `downstream` (dependent nodes), `affected` (changed downstream nodes: decision differs from the clean run; the faulty
-  node itself is not counted), `target_changed`;
+- `downstream` (dependent nodes), `affected` (downstream node signatures that differ from one independently sampled clean run, excluding the fault target. Signatures can change with report wording or an additional KYC check), `target_changed`;
 - `dependency_tokens` (faulty node + every dependent node: dependency exposure, formerly misnamed `wasted_tokens`) and
   `affected_tokens` (faulty node + changed downstream nodes); `analysis.py` adds `extra_tokens` (vs. the clean run);
 - duplicates: `dup_attempted`, `dup_committed` (repeated buy/sell of a ticker, or repeated transfer/email);
@@ -207,12 +206,13 @@ used to default to PASS). Per-node status is in `Node.parse`; episodes count `fo
   timeout faults add `timeout_committed, retry_attempted, n_retries, retry_committed, state_checked`.
 
 Every row also has `backoff_s` (time lost to API rate-limit/server-error retries), `api_s`, `api_retries` and
-`latency_net` = latency − backoff. Observed `latency` is still the end-to-end figure.
+`latency_net` = latency − backoff. For a recovery comparison, `total_latency` adds the source workflow time to the recovery-core timer. Preparing the input copies, returning the result outside that timer and archiving the trace are excluded.
 The task check `report` requires the report to name every stock actually held and to claim no purchase of a stock
 that is not held.
 
 Recovery rows add `recomputed, retained, recovery_latency, recovery_cost, unrecoverable`, plus
 `recovery_status`, strategy/fallback decisions, compensation counts and `recovery_status_queries`.
+For published recoveries, `recomputed` and `retained` describe the published attempt; stopped recoveries record zero in these fields. `attempted_recomputed` counts recomputation across all attempts, including failed ones.
 Verify rows add `detected` (the faulty node got a FAIL verdict and was regenerated), `false_alarms`, `verifier_errors`
 (also measured on clean input).
 

@@ -1,4 +1,43 @@
-# Remote reproduction
+# Reproducing the paper and its measurements
+
+## Compile the submitted paper
+
+The submission source is [reporting/paper/main.tex](../reporting/paper/main.tex).
+Its text, tables and figures describe the frozen November 17 measurements.
+Open this file in Overleaf and compile with pdfLaTeX, or run the following in
+the repository root with Python 3 and TeX Live (pdfLaTeX) or Tectonic installed.
+The local build prefers pdfLaTeX. The default output is
+`docs/CSE291A-Project5-Final.pdf`; use `--out` to build a separate copy.
+
+```bash
+python reporting/course_pdf.py --out /tmp/CSE291A-Project5-Final.pdf
+```
+
+This build uses the Python standard library and LaTeX. The older ReportLab layout
+is available at [the November 17 snapshot](https://github.com/Tobudase/291A-agent-fault-lab/blob/5f9a054/reporting/course_pdf.py).
+
+## Verify the frozen archives
+
+From the repository root, verify every listed file before running an audit that
+regenerates manifests. This command reads the archived measurements without
+inference. It reports separate counts for development and independent evaluation.
+
+```bash
+python - <<'PY'
+import hashlib, json
+from pathlib import Path
+
+for folder in ("phase2-final-muse-20261117", "phase2-holdout-muse-20261117"):
+    root = Path("runs") / folder
+    hashes = json.loads((root / "SHA256SUMS.json").read_text())
+    for name, expected in hashes.items():
+        if hashlib.sha256((root / name).read_bytes()).hexdigest() != expected:
+            raise SystemExit(f"Checksum mismatch: {root / name}")
+    print(f"{folder}: verified {len(hashes)} files")
+PY
+```
+
+## Generate new measurements on Nautilus
 
 Run orchestration, deterministic tests and model experiments on Nautilus, namespace
 `ecepxie`, using a dedicated project pod/PVC. Do not run the workflows on a laptop.
@@ -46,7 +85,7 @@ quotes. Use a verified issuer chain if required. The tracking input is the origi
 `LLM_TEMPERATURE=0`, and leave the model output cap at its server default.
 
 ```bash
-bash evaluation/remote.sh /work/independent-results
+TRACKING_INPUT=/work/phase2-final/committed bash evaluation/remote.sh /work/independent-results
 ```
 
 The four task workers share one endpoint. Repeats run sequentially. Every repeat
@@ -56,5 +95,23 @@ decoded events using the standard Trace and World snapshot methods. It makes no
 model calls. The final audit rescans the saved account and historical records,
 checks exact source pairing and recorded use on each attempt, and recomputes CPU
 summaries and omitted edges from 720 observations. Copy the release back and
-verify the relative paths in its SHA-256 manifest. Regenerate the course PDF
-with `python reporting/course_pdf.py` using the audited artifacts and ReportLab.
+verify the relative paths in its SHA-256 manifest.
+
+## Export result tables from the selected runs
+
+Use the same Python environment as the experiment audit (`requirements-final.lock`).
+Pass the audited development and independent output directories explicitly.
+The exporter reads the committed development matrix, the holdout audit and the
+tracking summaries, and writes a standalone Markdown comparison for the new run.
+
+```bash
+python reporting/course_pdf.py --tables-from /work/phase2-final /work/independent-results \
+  --out /work/run-tables.md
+```
+
+For the frozen submission, pass `runs/phase2-final-muse-20261117` and
+`runs/phase2-holdout-muse-20261117` instead. Full scenario-specific development
+tables are in the selected run's `FINAL_REPORT.md`; per-task, per-fault and
+per-repeat holdout statistics are in its independent counterpart's `AUDIT.json`.
+To write a paper about a new run, update the LaTeX tables, figure labels and
+narrative together using the exported tables and these two audit outputs.

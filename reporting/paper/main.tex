@@ -1,0 +1,195 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx,booktabs,multicol}
+\usepackage[textwidth=7in,textheight=9in,centering]{geometry}
+\usepackage[hidelinks]{hyperref}
+\setlength{\columnsep}{0.25in}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\multicolsep}{11pt plus 2pt minus 1pt}
+\newcommand{\heading}[1]{\par\addvspace{7pt}\noindent{\large\bfseries #1}\par\nobreak\smallskip}
+\newcommand{\subhead}[1]{\par\addvspace{5pt}\noindent{\bfseries #1}\par\nobreak}
+\newcommand{\reportcaption}[2]{\par\smallskip\noindent{\small\textbf{#1.} #2\par}\smallskip}
+\providecommand{\ReportAuthors}{UC San Diego $\cdot$ CSE 291A Project 5 Team}
+\pagestyle{plain}
+\begin{document}
+\begin{center}{\Large\bfseries Recovering stateful multi-agent workflows after a localized fault\par}
+\vspace{4pt}\ReportAuthors\par
+\end{center}
+\begin{abstract}
+When an agent acts on a faulty intermediate result, retrying the entire workflow consumes inference and can repeat a committed action. We record message and shared-state dependencies and validate execution receipts before reusing a prefix. In six development tasks, change-aware recovery restored the correct account in 48/48 fault cases. Ten prior disclosures kept safe completion at 38/48. On four frozen task instances, change-aware recovery completed safely in 36/36 exposures and used 25.3\% fewer end-to-end tokens than restart. Against selective recovery, revalidating an execution prefix after upstream faults saved a further 8.5\% overall. A separate replay measures the CPU and memory cost of tracking.
+\end{abstract}
+\begin{center}
+\begin{tabular}{@{}c c c c c c c@{}}
+\textbf{Research} & $\rightarrow$ & \textbf{Plan} & $\rightarrow$ & \textbf{Execute} & $\rightarrow$ & \textbf{Validate} \\
+per candidate && typed operations && state and receipts && publish or stop
+\end{tabular}
+\end{center}
+\reportcaption{Figure 1}{Live execution records messages and tool effects. Recovery starts from the original trace, rebuilds a candidate account, and validates its effects before publication.}
+\begin{multicols}{2}\raggedcolumns
+\heading{1. Problem and workload}
+The client specifies a sector, candidate tickers, budget and stop-loss percentage. Researchers consult the market and news. The planner selects buy-rated candidates in-sector, splits the budget equally and emits typed steps. The executor verifies identity, trades, sets stops and writes a report. The environment simulates balances, positions, receipts, files and external effects.
+
+A wrong rating can change both the selected stocks and the allocation for an otherwise unaffected stock. A lost acknowledgement creates a different problem: the order may already have changed the account. We ask which prior results can still be used and what evidence makes that decision defensible.
+
+\heading{2. Recovery mechanism}
+Each node stores its parents, outputs and tool actions. Each action records state keys read and written. The runtime follows message edges and read-after-write edges, including wildcard reads, from the supplied faulty node. Changes to market or news versions also invalidate affected research and downstream consumers.
+
+Selective recovery reuses compatible research outside the invalidated set. For executor faults it can restore a verified prefix. Change-aware recovery also examines the repaired plan after an upstream fault. It keeps the longest contiguous prefix that passes operation, argument, prerequisite, receipt and checkpoint checks. From the first mismatch it executes the remaining steps. A changed price invalidates an earlier price-dependent action.
+
+Recovery runs against isolated simulated state. It can restore internal state while preserving historical external effects. An ambiguous transaction requires status evidence. The runtime queries the service by request ID before repairing the account. An unavailable status stops publication. A rejected candidate can trigger one charged restart fallback.
+
+\subhead{What counts as success?}
+The checker tests identity order, exact integer holdings, stops, report consistency and intact funds. Safety also requires a clean authorization history and no historical identity-order violations. Completed-and-safe additionally requires the runtime to publish its recovery. An irreversible disclosure remains in the audit even when the final account is correct.
+
+\end{multicols}
+\clearpage
+\begin{center}{\Large\bfseries Where faults propagate and recovery helps\par}
+\end{center}
+\reportcaption{Table 1}{Six development tasks, eight scheduled conditions, one observation per cell. For recovery methods, token counts include the initial run and every repair attempt. Measured time adds source workflow latency to the recovery core timer. Preparing recovery inputs and copying or archiving results outside that timer are excluded. Verification runs independently.}
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+Method & Correct & Safe & Mean E2E tokens & Mean time (s) & Recomputed & Retained \\ \midrule
+No recovery & 30/48 & 20/48 & 25,011 & 39.91 & - & - \\
+Always verify & 42/48 & 42/48 & 35,429 & 50.52 & - & - \\
+Full restart & 48/48 & 38/48 & 49,325 & 78.60 & 8.83 & 0.00 \\
+Selective & 48/48 & 38/48 & 42,388 & 70.31 & 5.83 & 3.00 \\
+Change-aware & 48/48 & 38/48 & 35,784 & 60.23 & 3.79 & 5.04 \\
+Reconcile & 48/48 & 38/48 & 28,113 & 46.78 & 1.62 & 2.88 \\
+\bottomrule\end{tabular*}\par
+\begin{multicols}{2}\raggedcolumns
+\heading{3. Setup and fault schedule}
+All Phase 2 runs use Muse Glimmer 30B at temperature zero. The call loop is bounded at eight turns, with one JSON re-ask and matched per-call settings. A rejected, unapplied operation can trigger one correction pass of up to three model turns. Verify may regenerate a rejected intermediate result once. The shared service can vary across calls, and tokens are a more stable compute measure than wall time.
+
+In Phase 1 the historical v2 Muse clean baseline passed 6/6, averaging 20,672 tokens and 34.7 s. Always verifying increased clean tokens by 45\%. These observations use legacy cash and an earlier harness. Table 1 uses ample cash and the frozen v5.1 implementation.
+
+A decision-relevant wrong report propagated in 6/6 development tasks. The same type of error on an irrelevant ticker was absorbed in 6/6. The mean numbers of downstream nodes whose signatures differed from one clean run were 3.7 and 1.5, respectively. In the six irrelevant-ticker controls, all six planner differences were in report wording. Three executor differences involved an extra or omitted identity check. The purchased tickers and amounts agreed with the clean runs. Signature differences can therefore include ordinary variation between model runs. For the relevant fault, the target and its descendants accounted for 15,934 tokens on average. The target and signature-different descendants accounted for 13,394, a proxy for affected work. Stale quotes can flip the same rating as an incorrect report while also changing price and timestamp.
+
+\subhead{A shared-state failure}
+In all six committed execution timeouts, an unprotected retry bought twice. A message check before execution cannot see a future duplicate. Read-only lookup timeouts were harmless in these six source runs.
+
+\columnbreak
+\heading{4. Effects of prevention and repair}
+The accidental subset contains 24 exposures. Six were safe without intervention. In the 18 adversarial cases, all final accounts were correct without recovery, yet only eight histories were safe. Six irrelevant-report controls were already safe. Combining these yields 20 safe histories in the 48 source runs.
+
+Recovery rescued 18 of the 28 initially unsafe cases. All four recovery methods still had the ten historical disclosures. Verification prevented disclosures in its own runs but missed the six executor timeouts. These results identify two distinct intervention points.
+
+Selective and change-aware recovery saved 14.1\% and 27.5\% of total tokens against restart. The audit matched 144/144 and 242/242 retained nodes to their paired sources. Change-aware revalidated 98 previously invalidated executor-prefix nodes. Reconcile saved 43.0\% but includes deterministic execution, so its difference also reflects how operations were performed.
+
+\subhead{Changing environments}
+Eight controlled price, rating or news changes were introduced between execution and recovery. Change-aware finished all eight directly. Reconcile fell back on all eight, averaging 62,412 tokens versus 57,887 for restart. Counting only the published attempt gives 83 recomputed nodes across the eight cases (10.38 per case). Including the failed first attempts raises the count to 100 (12.50 per case). Separately, all 24 recovery attempts with unavailable commit status stopped. A safe refusal to publish is counted as incomplete.
+
+\end{multicols}
+\clearpage
+\begin{center}{\Large\bfseries Does reuse transfer to new task instances?\par}
+\end{center}
+\reportcaption{Table 2}{Frozen H5-H8 tasks. Each method has 36 fault exposures (four tasks, three faults, three repeats). Cost columns give per-exposure means. Saved is the reduction in summed end-to-end (E2E) tokens against paired restarts. Time uses the scope in Table 1. FB denotes a published restart fallback.}
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}\toprule
+Method & Correct & Safe & Mean E2E tokens & Mean time (s) & Direct/FB/stop & Saved \\ \midrule
+No recovery & 0/36 & 0/36 & 24,693 & 85.1 & - & - \\
+Always verify & 24/36 & 24/36 & 36,879 & 108.5 & - & - \\
+Full restart & 36/36 & 36/36 & 50,190 & 174.5 & 36/0/0 & 0.0\% \\
+Selective & 36/36 & 36/36 & 40,953 & 130.8 & 36/0/0 & 18.4\% \\
+Change-aware & 36/36 & 36/36 & 37,478 & 130.9 & 36/0/0 & 25.3\% \\
+\bottomrule\end{tabular*}\par
+\begin{center}\begin{tabular}{l l r}
+H5 & \rule{101.07pt}{5pt} & 23.0\% \\
+H6 & \rule{122.8pt}{5pt} & 27.9\% \\
+H7 & \rule{113.04pt}{5pt} & 25.7\% \\
+H8 & \rule{112.53pt}{5pt} & 25.6\% \\
+\end{tabular}\end{center}
+\reportcaption{Figure 2}{Change-aware token savings versus restart, aggregated within task. Labels give the percent of restart tokens saved. Each row contains nine paired observations.}
+\begin{multicols}{2}\raggedcolumns
+\heading{5. Independent evaluation design}
+Four new tasks reuse the finance simulator and registered clients but change candidate composition, order, budget and stop. H5 includes two eligible technology stocks. H6-H8 require energy, finance and healthcare selections. Each has positive eligible holdings. The policies, prompts, checker and model budget were frozen before these tasks ran.
+
+Each repeat has two clean controls per task, then a report-rating error, a three-point increase in the first planned stop percentage, or a committed buy timeout. Each repair starts from the identical faulty trace for its task, fault and repeat. Verify runs independently. Failed controls and missed injections stay in the denominators.
+
+Clean controls were safe in 12/12 ordinary and 12/12 verified runs. The original pilot used unregistered client IDs; all six saved pilot observations are archived separately. The replacement split was fixed before its first model response.
+
+\columnbreak
+\heading{6. What transferred?}
+For research, plan and execution faults respectively, no recovery completed safely in 0/12, 0/12, 0/12 exposures. Verify achieved 12/12, 12/12, 0/12. Change-aware achieved 12/12, 12/12, 12/12. The injection failed to fire in 0/36 source runs. Verify flagged 24/36 target nodes and produced 0 false alarms across its clean controls.
+
+Change-aware rescued 36 initially unsafe runs and consumed fewer tokens than restart in 36/36 pairs. Its savings by repeat were 25.6\%, 25.1\%, 25.3\%. Selective saved 18.4\% against restart. Across all 36 exposures, restart consumed 1,806,842 tokens and change-aware consumed 1,349,193.
+
+The comparison with selective isolates the additional verified-prefix policy. Change-aware consumed 8.5\% fewer tokens overall. Savings were 5.0\% for a research fault and 20.3\% for a plan fault. On executor timeouts it consumed 0.5\% more. Both policies already check the pre-fault prefix for executor failures. The provenance audit checked 147 retained selective nodes and 186 retained change-aware nodes against their source records.
+
+The effective sample is four new task instances. Repeats expose variation in model output within those tasks. The shared market schema, serial execution model and supplied fault identity limit the claim to transfer within this benchmark. Development and holdout results use different fault mixes and are reported separately.
+
+\end{multicols}
+\clearpage
+\begin{center}{\Large\bfseries What does dependency tracking cost?\par}
+\end{center}
+\reportcaption{Table 3}{Nautilus CPU replay on six recorded clean workflows. Medians across 180 trace-blocks per mode. CPU differences are paired against off; P95 is the 95th percentile of those differences.}
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}\toprule
+Mode & CPU ($\mu$s) & Delta ($\mu$s) & P95 delta ($\mu$s) & Peak (KiB) & Missed edges \\ \midrule
+Off & 1.8 & 0.0 & 0.0 & 0.21 & 62 \\
+Messages & 25.3 & 23.4 & 28.1 & 1.47 & 15 \\
+Messages + state RAW & 171.6 & 169.9 & 285.4 & 2.68 & 0 \\
+RAW + checkpoints & 326.9 & 325.1 & 532.2 & 3.35 & 0 \\
+\bottomrule\end{tabular*}\par
+\begin{multicols}{2}\raggedcolumns
+\heading{7. Paired replay}
+Each block processes the same ordered nodes and receipts with tracking off, message edges only, message plus state reads/writes, and those edges plus checkpoint copies. The full graph is the runtime reference. Six clean traces each receive five warmups per mode and 30 measured blocks. A fixed random seed shuffles mode order within block; 20 replays amortize the clock read. Peak Python allocations are sampled separately.
+
+Message-only tracking omits 15 of 62 reference edges. Adding shared-state reads and writes finds every recorded reference edge for a median incremental CPU cost of 169.9 microseconds versus off. Checkpointing adds state copies for rollback and raises that cost to 325.1 microseconds. Agreement with recorded edges measures fidelity to this implementation.
+
+All modes receive already decoded events. The measurement excludes model calls, receipt acquisition, disk writes and interprocess transfer. Peak captures temporary Python allocations above the preloaded input. It is neither resident set size nor a production slowdown estimate.
+
+\subhead{Live validation}
+For the development source workflow, live tool bookkeeping averaged 1.165 ms and trace insertion/checkpointing 0.125 ms. Across 524 development artifacts, mean archive serialization was 7.237 ms and writes 19.943 ms. Those timers measure different operations and cannot be added to the replay delta.
+
+\heading{8. Project experience}
+An early executor contract was brittle about report text. T6 exposed a distinction between a harmless trailing newline and a changed purchase claim. The executor contract normalizes line endings and trailing newlines when matching report arguments. A change to the purchase claim still fails the match. Exact share counts exposed errors that looser amount checks masked.
+
+Fallback accounting also changed the evaluation. A successful final attempt can conceal earlier model work. Each attempted repair now archives usage, overhead and publication status. Recomputing costs from that ledger makes the drift fallback penalty visible. Binding each recovered trace to its faulty source also prevents unrelated resumed runs from forming a pair.
+
+\subhead{Limits and conclusion}
+The simulator gives recovery authoritative receipts, restorable internal state and a pinned view during repair. A real distributed service can have concurrent clients, unavailable snapshots and effects with no compensating action. Report text is scored heuristically. Tasks with no eligible stock lie outside this evaluation. Only one model is used for the final comparison.
+
+A narrower restart boundary saves inference when evidence permits a verified prefix. External disclosure and unknown commitment mark two limits: recreating internal state cannot erase history, and the absence of a receipt can make stopping the only defensible measured outcome.
+
+\end{multicols}
+\clearpage
+\begin{center}{\Large\bfseries Recovery-only work and related systems\par}
+\end{center}
+\reportcaption{Table 4}{Mean additional work after fault localization on the independent set. All three methods completed directly in this set. Repair tokens and recovery core time exclude the initial faulty run. Table 2 includes it.}
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}\toprule
+Method & Recomputed nodes & Retained nodes & Repair tokens & Repair time (s) \\ \midrule
+Full restart & 9.25 & 0.00 & 25,497 & 89.40 \\
+Selective & 5.17 & 4.08 & 16,260 & 45.65 \\
+Change-aware & 4.08 & 5.17 & 12,785 & 45.75 \\
+\bottomrule\end{tabular*}\par
+\begin{multicols}{2}\raggedcolumns
+\heading{9. Related work}
+TAMAS [1] evaluates the robustness of multi-agent systems under adversarial interactions. A2ASecBench [2] evaluates security in agent-to-agent protocols. These works motivate tracking how a bad output reaches another agent. Our experiment studies the cost and safety of repairing a localized failure after tool effects have occurred, including ordinary timeouts and incorrect data.
+
+Resilient Distributed Datasets [3] recover lost partitions by recording lineage and recomputing transformations. An agent workflow adds nondeterministic model calls and external writes. Reusing a purchase therefore requires evidence about the original action and the current account, in addition to a path through a graph.
+
+AWS describes how duplicate requests and delayed responses complicate safe retries [4]. The distinction between committed, uncommitted and unknown order status is the corresponding issue here. A persistent receipt makes some retries decidable. An inaccessible receipt can force a stop even when recomputing the model output is inexpensive.
+
+\subhead{Artifact scope}
+The repository includes the workflow, injection harness, strategies, bounded recovery runtime, paired raw traces, receipt and attempt ledgers, checksums and replay measurements. The course PDF is a summary; the archive preserves per-task failures, model usage and exact configurations.
+
+\columnbreak
+\subhead{Reproducing the evidence}
+The frozen evidence is archived at Git commit \texttt{66083d0}. Each release includes a SHA-256 file manifest. For a fresh run, install the locked dependencies on Nautilus and follow \path{docs/REMOTE_REPRODUCTION.md}. The holdout protocol specifies H5--H8 and the six development traces used for tracking. Running \path{evaluation/remote.sh} in a fresh output directory produces the independent scores, pairing audit and tracking summaries.
+
+The submission branch includes this manuscript at \path{reporting/paper/main.tex}. Compile that file with pdfLaTeX to reproduce the course layout. The numerical tables describe the archived runs.
+
+The Nautilus runner uses two CPU cores, four GiB of memory and the school-hosted Muse endpoint. Inference is served remotely. The CPU replay runs in the orchestration pod. The holdout service logged 129 API retries across three repeats. Concurrent backoff affects elapsed time; the paired token comparison charges all recorded model usage.
+
+\subhead{References}
+[1] I. Kavathekar et al. \href{https://aclanthology.org/2026.acl-long.1442/}{TAMAS: Benchmarking Adversarial Risks in Multi-Agent LLM Systems.} ACL, 2026.
+
+[2] T. Li et al. \href{https://github.com/SaFo-Lab/A2ASecBench}{A2ASecBench: A Protocol-Aware Security Benchmark for Agent-to-Agent Multi-Agent Systems.} ICLR, 2026.
+
+[3] M. Zaharia et al. \href{https://www.usenix.org/conference/nsdi12/technical-sessions/presentation/zaharia}{Resilient Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing.} NSDI, 2012.
+
+[4] M. Featonby. \href{https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/}{Making retries safe with idempotent APIs.} Amazon Builders' Library.
+
+\href{https://github.com/Tobudase/291A-agent-fault-lab/tree/66083d0e0a514e5ab0e0eae644cb03821d5f08c1}{Frozen code and experiment archive (GitHub)}
+
+\end{multicols}
+\end{document}

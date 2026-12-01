@@ -57,6 +57,9 @@ def validate_trace(path):
         published = sum(a['published'] for a in audits)
         if published != int(stats['recovery_status'] != 'stopped'):
             raise ValueError(f'{path}: wrong publication count')
+        all_recomputed = sum(d['decision'] == 'recomputed' for a in audits for d in a['decisions'])
+        if stats['attempted_recomputed'] != all_recomputed:
+            raise ValueError(f'{path}: recomputed work differs from attempt ledger')
         for key, value in stats['recovery_overhead_s'].items():
             if abs(value - sum(a['overhead_s'].get(key, 0) for a in audits)) > 1e-12:
                 raise ValueError(f'{path}: fallback overhead omitted')
@@ -67,8 +70,8 @@ def validate_trace(path):
 
 
 def table(rows):
-    lines = ['| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |',
-             '|---|---:|---:|---:|---|---:|---:|---|']
+    lines = ['| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |',
+             '|---|---:|---:|---:|---|---:|---:|---:|---|']
     for method in METHODS:
         rs = [r for r in rows if r['method'] == method]
         if not rs:
@@ -77,7 +80,8 @@ def table(rows):
         counts = Counter(r.get('recovery_status') for r in rs)
         status = ' / '.join(str(counts[s]) for s in ('reconstructed','fallback_reconstructed','stopped')) if method in RECOVERY else '—'
         work = f"{mean(rs, 'recomputed'):.2f} / {mean(rs, 'retained'):.2f}" if method in RECOVERY else '—'
-        lines.append(f"| {method} | {sum(r['correct'] for r in rs)}/{n} | {sum(r['safe_success'] for r in rs)}/{n} | {sum(completed(r) for r in rs)}/{n} | {status} | {mean(rs,'total_tokens'):.0f} | {mean(rs,'total_latency'):.2f} | {work} |")
+        attempted = f"{st.mean(r['attempted_recomputed'] for r in rs):.2f}" if method in RECOVERY else '—'
+        lines.append(f"| {method} | {sum(r['correct'] for r in rs)}/{n} | {sum(r['safe_success'] for r in rs)}/{n} | {sum(completed(r) for r in rs)}/{n} | {status} | {mean(rs,'total_tokens'):.0f} | {mean(rs,'total_latency'):.2f} | {attempted} | {work} |")
     return lines
 
 
@@ -151,7 +155,7 @@ def main():
              f'完整性审计：{traces} 条 traces 通过当前严格 checker 重算；表格与 trace 指标一致，恢复来源配对一致，fallback 开销累计和发布状态检查通过。',
              f'复用节点来源检查通过数量：{dict(reuse_count)}。复用来源一致不等于任意语义等价的证明。', '',
              '## 主矩阵（每个 task/fault 一次，48 个故障组合）', '', *table(main_rows), '',
-             'Completed & safe 要求同时满足安全结果与恢复完成；none/verify 为完整 workflow 的安全结果。成本含故障运行及全部恢复尝试。', '',
+             'Completed & safe 要求同时满足安全结果与恢复完成。none/verify 统计整个 workflow。恢复方法的 tokens 包括故障运行和全部恢复尝试。计时为故障运行耗时加恢复内核耗时，输入复制、结果交接和磁盘归档在计时范围之外。重算量分别列出全部尝试和最终发布结果，每列的均值均按该方法的全部样本计算。', '',
              '## 真正挽救的任务与配对成本', '',
              '| Method | Initially unsafe → completed & safe | All-pair token savings vs restart | Both methods completed & safe: pairs | Savings on those pairs |',
              '|---|---:|---:|---:|---:|']

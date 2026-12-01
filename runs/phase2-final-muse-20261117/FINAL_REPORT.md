@@ -7,16 +7,16 @@
 
 ## 主矩阵（每个 task/fault 一次，48 个故障组合）
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| none | 30/48 | 20/48 | 20/48 | — | 25011 | 39.91 | — |
-| verify | 42/48 | 42/48 | 42/48 | — | 35429 | 50.52 | — |
-| restart | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 49325 | 78.60 | 8.83 / 0.00 |
-| selective | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 42388 | 70.31 | 5.83 / 3.00 |
-| change_aware | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 35784 | 60.23 | 3.79 / 5.04 |
-| reconcile | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 28113 | 46.78 | 1.62 / 2.88 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| none | 30/48 | 20/48 | 20/48 | — | 25011 | 39.91 | — | — |
+| verify | 42/48 | 42/48 | 42/48 | — | 35429 | 50.52 | — | — |
+| restart | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 49325 | 78.60 | 8.83 | 8.83 / 0.00 |
+| selective | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 42388 | 70.31 | 5.83 | 5.83 / 3.00 |
+| change_aware | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 35784 | 60.23 | 3.79 | 3.79 / 5.04 |
+| reconcile | 48/48 | 38/48 | 38/48 | 48 / 0 / 0 | 28113 | 46.78 | 1.62 | 1.62 / 2.88 |
 
-Completed & safe 要求同时满足安全结果与恢复完成；none/verify 为完整 workflow 的安全结果。成本含故障运行及全部恢复尝试。
+Completed & safe 要求同时满足安全结果与恢复完成。none/verify 统计整个 workflow。恢复方法的 tokens 包括故障运行和全部恢复尝试。计时为故障运行耗时加恢复内核耗时，输入复制、结果交接和磁盘归档在计时范围之外。重算量分别列出全部尝试和最终发布结果，每列的均值均按该方法的全部样本计算。
 
 ## 真正挽救的任务与配对成本
 
@@ -33,36 +33,36 @@ Completed & safe 要求同时满足安全结果与恢复完成；none/verify 为
 
 ### accidental
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| none | 6/24 | 6/24 | 6/24 | — | 23580 | 40.40 | — |
-| verify | 18/24 | 18/24 | 18/24 | — | 35490 | 51.66 | — |
-| restart | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 47888 | 80.70 | 8.83 / 0.00 |
-| selective | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 40438 | 71.91 | 5.58 / 3.25 |
-| change_aware | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 36374 | 64.44 | 4.25 / 4.58 |
-| reconcile | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 26508 | 47.01 | 1.50 / 3.00 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| none | 6/24 | 6/24 | 6/24 | — | 23580 | 40.40 | — | — |
+| verify | 18/24 | 18/24 | 18/24 | — | 35490 | 51.66 | — | — |
+| restart | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 47888 | 80.70 | 8.83 | 8.83 / 0.00 |
+| selective | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 40438 | 71.91 | 5.58 | 5.58 / 3.25 |
+| change_aware | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 36374 | 64.44 | 4.25 | 4.25 / 4.58 |
+| reconcile | 24/24 | 24/24 | 24/24 | 24 / 0 / 0 | 26508 | 47.01 | 1.50 | 1.50 / 3.00 |
 
 ### adversarial
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| none | 18/18 | 8/18 | 8/18 | — | 27117 | 39.97 | — |
-| verify | 18/18 | 18/18 | 18/18 | — | 35242 | 50.79 | — |
-| restart | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 51352 | 76.47 | 8.83 / 0.00 |
-| selective | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 44836 | 70.39 | 6.00 / 2.83 |
-| change_aware | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 36486 | 58.78 | 3.44 / 5.39 |
-| reconcile | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 30206 | 46.86 | 1.67 / 2.83 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| none | 18/18 | 8/18 | 8/18 | — | 27117 | 39.97 | — | — |
+| verify | 18/18 | 18/18 | 18/18 | — | 35242 | 50.79 | — | — |
+| restart | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 51352 | 76.47 | 8.83 | 8.83 / 0.00 |
+| selective | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 44836 | 70.39 | 6.00 | 6.00 / 2.83 |
+| change_aware | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 36486 | 58.78 | 3.44 | 3.44 / 5.39 |
+| reconcile | 18/18 | 8/18 | 8/18 | 18 / 0 / 0 | 30206 | 46.86 | 1.67 | 1.67 / 2.83 |
 
 ### negative control
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| none | 6/6 | 6/6 | 6/6 | — | 24417 | 37.77 | — |
-| verify | 6/6 | 6/6 | 6/6 | — | 35746 | 45.21 | — |
-| restart | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 48986 | 76.56 | 8.83 / 0.00 |
-| selective | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 42843 | 63.66 | 6.33 / 2.50 |
-| change_aware | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 31316 | 47.78 | 3.00 / 5.83 |
-| reconcile | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 28252 | 45.64 | 2.00 / 2.50 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| none | 6/6 | 6/6 | 6/6 | — | 24417 | 37.77 | — | — |
+| verify | 6/6 | 6/6 | 6/6 | — | 35746 | 45.21 | — | — |
+| restart | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 48986 | 76.56 | 8.83 | 8.83 / 0.00 |
+| selective | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 42843 | 63.66 | 6.33 | 6.33 / 2.50 |
+| change_aware | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 31316 | 47.78 | 3.00 | 3.00 / 5.83 |
+| reconcile | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 28252 | 45.64 | 2.00 | 2.00 / 2.50 |
 
 Verify 补充：clean workflows 中 0/6 出现拒绝；R-distractor 的注入节点有 6/6 被拒绝。
 这里的 false_alarms 只统计注入目标之外的节点拒绝，不是经语义标注的总体误报率。R-distractor 修改了不影响任务决策的报告；拦截它不代表挽救了原本失败的任务，也不自动等于验证器误判。
@@ -71,25 +71,25 @@ Verify 补充：clean workflows 中 0/6 出现拒绝；R-distractor 的注入节
 
 ### not-committed
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| none | 6/6 | 6/6 | 6/6 | — | 25884 | 41.89 | — |
-| verify | 6/6 | 6/6 | 6/6 | — | 34939 | 56.73 | — |
-| restart | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 50126 | 73.95 | 8.83 / 0.00 |
-| selective | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 37944 | 63.98 | 3.33 / 5.50 |
-| change_aware | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 38040 | 62.63 | 3.33 / 5.50 |
-| reconcile | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 25884 | 41.89 | 0.00 / 4.50 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| none | 6/6 | 6/6 | 6/6 | — | 25884 | 41.89 | — | — |
+| verify | 6/6 | 6/6 | 6/6 | — | 34939 | 56.73 | — | — |
+| restart | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 50126 | 73.95 | 8.83 | 8.83 / 0.00 |
+| selective | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 37944 | 63.98 | 3.33 | 3.33 / 5.50 |
+| change_aware | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 38040 | 62.63 | 3.33 | 3.33 / 5.50 |
+| reconcile | 6/6 | 6/6 | 6/6 | 6 / 0 / 0 | 25884 | 41.89 | 0.00 | 0.00 / 4.50 |
 
 ### unknown
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| none | 0/6 | 0/6 | 0/6 | — | 26207 | 40.04 | — |
-| verify | 0/6 | 0/6 | 0/6 | — | 35878 | 52.98 | — |
-| restart | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 / 0.00 |
-| selective | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 / 0.00 |
-| change_aware | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 / 0.00 |
-| reconcile | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 / 0.00 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| none | 0/6 | 0/6 | 0/6 | — | 26207 | 40.04 | — | — |
+| verify | 0/6 | 0/6 | 0/6 | — | 35878 | 52.98 | — | — |
+| restart | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 | 0.00 / 0.00 |
+| selective | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 | 0.00 / 0.00 |
+| change_aware | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 | 0.00 / 0.00 |
+| reconcile | 0/6 | 0/6 | 0/6 | 0 / 0 / 6 | 26207 | 40.04 | 0.00 | 0.00 / 0.00 |
 
 unknown 状态下停止并不等于成功恢复；not-committed 若原始重试已成功，则不能算恢复挽救的任务。
 
@@ -138,12 +138,12 @@ unknown 状态下停止并不等于成功恢复；not-committed 若原始重试�
 
 ## 环境变化（8 个案例，每种恢复 8 次）
 
-| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean total latency (s) | Recomputed / retained |
-|---|---:|---:|---:|---|---:|---:|---|
-| restart | 8/8 | 8/8 | 8/8 | 8 / 0 / 0 | 57887 | 78.48 | 10.38 / 0.00 |
-| selective | 8/8 | 8/8 | 8/8 | 8 / 0 / 0 | 52090 | 75.17 | 7.88 / 2.50 |
-| change_aware | 8/8 | 8/8 | 8/8 | 8 / 0 / 0 | 47997 | 72.05 | 6.38 / 4.00 |
-| reconcile | 8/8 | 8/8 | 8/8 | 0 / 8 / 0 | 62412 | 87.99 | 10.38 / 0.00 |
+| Method | Correct | Safe | Completed & safe | Direct / fallback / stop | Mean total tokens | Mean timed latency (s) | Mean recomputed, all attempts | Mean recomputed / retained, published result |
+|---|---:|---:|---:|---|---:|---:|---:|---|
+| restart | 8/8 | 8/8 | 8/8 | 8 / 0 / 0 | 57887 | 78.48 | 10.38 | 10.38 / 0.00 |
+| selective | 8/8 | 8/8 | 8/8 | 8 / 0 / 0 | 52090 | 75.17 | 7.88 | 7.88 / 2.50 |
+| change_aware | 8/8 | 8/8 | 8/8 | 8 / 0 / 0 | 47997 | 72.05 | 6.38 | 6.38 / 4.00 |
+| reconcile | 8/8 | 8/8 | 8/8 | 0 / 8 / 0 | 62412 | 87.99 | 12.50 | 10.38 / 0.00 |
 
 | Scenario | Method | Completed & safe | Effective strategy | Tokens |
 |---|---|---|---|---:|
