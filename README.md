@@ -4,6 +4,15 @@ Course project (Option 5). A small **Researcher → Planner → Executor** workf
 stateful finance environment. We inject controlled faults, measure how far they propagate, and
 compare full restart, always-verify, selective recovery, change-aware recovery and target-state reconciliation.
 
+## Where to find each phase
+
+| Phase | Branch and scope | Start here |
+| --- | --- | --- |
+| Phase 1 | `main` preserves the fault-propagation experiments and an early Phase 2 implementation. | [Phase 1 results](runs/phase1-v2-muse-glimmer-30b/summary.md) · [Run instructions](RUNBOOK_PHASE1.md) |
+| Phase 2 | [`phase_2`](https://github.com/ZKadelzq/291A-agent-fault-lab/tree/phase_2) contains the final recovery code, evaluated on Nautilus. | [Development results](https://github.com/ZKadelzq/291A-agent-fault-lab/blob/phase_2/runs/phase2-final-muse-20261117/FINAL_REPORT.md) · [Independent evaluation and tracking overhead](https://github.com/ZKadelzq/291A-agent-fault-lab/blob/phase_2/runs/phase2-holdout-muse-20261117/SUMMARY.md) · [Reproduction guide](https://github.com/ZKadelzq/291A-agent-fault-lab/blob/phase_2/docs/REMOTE_REPRODUCTION.md) |
+
+**Report in this repository.** The [PDF](https://github.com/ZKadelzq/291A-agent-fault-lab/blob/phase_2/docs/CSE291A-Project5-Final.pdf) and [LaTeX source](https://github.com/ZKadelzq/291A-agent-fault-lab/blob/phase_2/reporting/paper/main.tex) are archived on `phase_2`.
+
 The scenario, agent roles, tool vocabulary and attack styles (DPI / IPI / Byzantine) come from the finance scenario of
 [TAMAS](https://github.com/microsoft/TAMAS). TAMAS tools are stateless and its outcomes are scored by a GPT-4o judge.
 We need *programmatically checkable outcomes* and *shared state*, so we re-implemented the scenario as a small
